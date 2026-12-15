@@ -1,6 +1,6 @@
 # MediGP
 
-Medicine reminders for Aaji and Aajoba, who share one phone.
+Medicine reminders
 
 - Separate tab for each person with their current medicines, dosage and timing
 - "Taken" check-off and a "due" marker for missed doses
