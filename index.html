@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MediGP</title>
+<meta name="claude:search" content="A large-print medicine tracker for two people who share one phone, with a tab for each person. It lists each person's current medicines with dosage and times, rings a reminder when a dose is due, lets you tick doses as taken, counts down to the next doctor visit, and reads the medicine list aloud while filling a weekly pill box. Works in Marathi or English. Similar to a pill reminder or medication schedule app.">
+<meta name="theme-color" content="#c2410c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fffaf3,#17120d);--card:light-dark(#ffffff,#241c15);--ink:light-dark(#1f1408,#fbf3e8);--soft:light-dark(#6b5a48,#c9b8a4);
+--line:light-dark(#ecdcc6,#3a2d21);--miss:light-dark(#b91c1c,#f87171);--ok:light-dark(#166534,#4ade80);
+--aaji:#c2410c;--aajoba:#1d4ed8;--acc:var(--aaji)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+body.aajoba{--acc:var(--aajoba)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.45 Mukta,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:52px;padding:8px 18px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--acc);color:#fff;padding:14px 16px 0;transition:background .2s}
+.wrap{max-width:760px;margin:0 auto}
+h1{margin:0;font-size:24px;font-weight:800;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#clock{font-size:20px;font-weight:600;opacity:.9}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.tabs button{font-size:26px;font-weight:800;border-radius:16px 16px 0 0;background:rgba(255,255,255,.18);color:#fff;min-height:64px}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--acc)}
+main{padding:16px;max-width:760px;margin:0 auto;display:grid;gap:18px}
+section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+h2{margin:0 0 10px;font-size:24px;line-height:1.1}
+.next{background:var(--acc);color:#fff;border:0}
+.next .big{font-size:32px;font-weight:800;line-height:1.1}
+.next p{margin:6px 0 0}
+.slot{margin-top:14px}
+.slot h3{margin:0 0 6px;font-size:20px;color:var(--soft);display:flex;gap:8px;align-items:baseline}
+.dose{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0}
+.dose b{font-size:22px;display:block;line-height:1.15}
+.dose small{color:var(--soft);font-size:17px}
+.dose.missed b{color:var(--miss)}
+.take{background:var(--acc);color:#fff;flex:none;min-width:120px}
+.take.done{background:transparent;color:var(--ok);border:2px solid var(--ok)}
+.tag{font-size:15px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--miss);color:#fff}
+.med{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start}
+.med b{font-size:22px}
+.med p{margin:2px 0;color:var(--soft)}
+.ghost{background:transparent;border:2px solid var(--line);color:var(--ink)}
+.primary{background:var(--acc);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.count{font-size:44px;font-weight:800;color:var(--acc);line-height:1}
+label{display:block;font-weight:600;margin-top:10px}
+input,select,textarea{width:100%;font-size:19px;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);min-height:52px}
+.times{display:flex;flex-wrap:wrap;gap:8px}
+.times label{margin:0;display:flex;align-items:center;gap:6px;border:2px solid var(--line);border-radius:12px;padding:6px 12px;font-weight:600}
+.times input{width:auto;min-height:0}
+dialog{border:0;border-radius:20px;padding:0;width:min(560px,94vw);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog form,.dlg{padding:18px}
+.alarm{position:fixed;inset:0;background:var(--acc);color:#fff;display:none;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;z-index:9;gap:16px}
+.alarm.on{display:flex}
+.alarm .big{font-size:38px;font-weight:800;line-height:1.1}
+.alarm ul{list-style:none;padding:0;margin:0;font-size:26px}
+.alarm button{background:#fff;color:var(--acc);font-size:26px;min-height:72px;min-width:240px}
+.box-step{font-size:30px;font-weight:800;line-height:1.2;margin:10px 0}
+.note{font-size:15px;color:var(--soft);text-align:center;margin:0 0 30px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1><span>MediGP</span><span class="row" style="gap:10px"><span id="clock"></span><button id="lang" style="background:#fff;color:var(--acc);min-height:44px;padding:4px 14px;font-size:18px"></button></span></h1>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-aaji" data-p="aaji"></button>
+    <button role="tab" id="t-aajoba" data-p="aajoba"></button>
+  </div>
+</div></header>
+
+<main>
+  <section class="next" id="next"></section>
+
+  <section>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0" data-t="today"></h2><button class="ghost" id="timesEdit" data-t="setTimes"></button></div>
+    <div id="today"></div>
+  </section>
+
+  <section>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0" data-t="all"></h2><button class="primary" id="add" data-t="add"></button></div>
+    <div id="meds"></div>
+  </section>
+
+  <section>
+    <h2 data-t="doctor"></h2>
+    <div id="doc"></div>
+  </section>
+
+  <section>
+    <h2 data-t="box"></h2>
+    <p style="margin:0 0 10px" id="boxDesc"></p>
+    <div class="row"><button class="primary" id="boxStart" data-t="readOut"></button><button class="ghost" id="boxEdit" data-t="changeTime"></button></div>
+  </section>
+
+  <section>
+    <h2 data-t="remind"></h2>
+    <p style="margin:0 0 10px" id="notifTxt" data-t="remindDesc"></p>
+    <div class="row"><button class="ghost" id="notif" data-t="allowNotif"></button><button class="ghost" id="test" data-t="test"></button></div>
+    <p style="margin:10px 0 0;color:var(--soft);font-size:16px" id="voiceTxt"></p>
+  </section>
+
+  <p class="note" data-t="note"></p>
+</main>
+
+<div class="alarm" id="alarm" role="alertdialog" aria-live="assertive">
+  <div class="big" id="alarmTitle"></div>
+  <ul id="alarmList"></ul>
+  <button id="alarmOk"></button>
+  <button id="alarmLater" data-t="later" style="background:transparent;color:#fff;border:2px solid #fff;font-size:20px;min-height:56px"></button>
+</div>
+
+<dialog id="medDlg"><form id="medForm">
+  <h2 id="medDlgTitle"></h2>
+  <label for="f-name" data-t="fName"></label><input id="f-name" required autocomplete="off">
+  <label for="f-desc" data-t="fDesc"></label><input id="f-desc" autocomplete="off">
+  <label for="f-dose" data-t="fDose"></label><input id="f-dose" required autocomplete="off">
+  <label data-t="fWhen"></label>
+  <div class="times" id="f-times"></div>
+  <label for="f-food" data-t="fFood"></label>
+  <select id="f-food"><option value="after" data-t="after"></option><option value="before" data-t="before"></option><option value="any" data-t="any"></option></select>
+  <div class="row" style="margin-top:16px;justify-content:space-between">
+    <button type="button" class="ghost" id="f-del" style="color:var(--miss)" data-t="del"></button>
+    <div class="row"><button type="button" class="ghost" id="f-cancel" data-t="cancel"></button><button class="primary" data-t="save"></button></div>
+  </div>
+</form></dialog>
+
+<dialog id="docDlg"><form id="docForm">
+  <h2 data-t="nextVisit"></h2>
+  <label for="d-date" data-t="date"></label><input type="date" id="d-date" required>
+  <label for="d-note" data-t="docNote"></label><input id="d-note" autocomplete="off">
+  <div class="row" style="margin-top:16px;justify-content:flex-end"><button type="button" class="ghost" id="d-cancel" data-t="cancel"></button><button class="primary" data-t="save"></button></div>
+</form></dialog>
+
+<dialog id="boxDlg"><div class="dlg">
+  <h2 id="boxWho"></h2>
+  <div id="boxSlot" style="color:var(--soft);font-size:20px"></div>
+  <div class="box-step" id="boxStep"></div>
+  <div id="boxProg" style="color:var(--soft)"></div>
+  <div class="row" style="margin-top:16px;justify-content:space-between">
+    <button class="ghost" id="boxClose" data-t="close"></button>
+    <div class="row"><button class="ghost" id="boxAgain" data-t="repeat"></button><button class="primary" id="boxNext" data-t="next"></button></div>
+  </div>
+</div></dialog>
+
+<dialog id="timeDlg"><form id="timeForm">
+  <h2 data-t="boxTimeTitle"></h2>
+  <label for="b-time" data-t="every"></label><input type="time" id="b-time" required>
+  <div class="row" style="margin-top:16px;justify-content:flex-end"><button type="button" class="ghost" id="b-cancel" data-t="cancel"></button><button class="primary" data-t="save"></button></div>
+</form></dialog>
+
+<dialog id="slotDlg"><form id="slotForm">
+  <h2 id="slotTitle"></h2>
+  <div id="slotInputs"></div>
+  <div class="row" style="margin-top:16px;justify-content:flex-end"><button type="button" class="ghost" id="s-cancel" data-t="cancel"></button><button class="primary" data-t="save"></button></div>
+</form></dialog>
+
+<script>
+{
+const SLOT_IDS=['m','a','n'];
+const DEF_SLOTS={m:'08:00',a:'13:00',n:'20:00'};
+const KEY='medigp-v1';
+const L={
+en:{aaji:'Aaji',aajoba:'Aajoba',langBtn:'मराठी',m:'Morning',a:'Afternoon',n:'Night',
+ today:"Today's medicines",setTimes:'Set times',all:'All medicines',add:'+ Add medicine',doctor:'Doctor visit',box:'Fill the pill box',
+ boxDesc:'Reminder every night at {t}. The phone reads out each medicine, one at a time, for both Aaji and Aajoba.',
+ readOut:'🔊 Read out for pill box',changeTime:'Change time',remind:'Reminders on this phone',
+ remindDesc:'Keep this page open and the phone will ring and speak when it is time. Tap below once so the phone can also show a notification.',
+ allowNotif:'Allow notifications',test:'Test the alarm',
+ note:"This app only shows what your family has entered. Always follow the doctor's prescription. Sample medicines are filled in to start; edit or delete them.",
+ take:'Taken',taken:'✓ Taken',due:'Due',dueNow:'{who}: {n} medicine(s) due now',dueHint:'Tap "Taken" below after taking.',
+ nextUp:'Next: {slot}, {t}',allDone:'All done for today 👍',allDoneP:'{who} has no more medicines today.',noMeds:'No medicines yet. Tap "Add medicine".',
+ edit:'Edit',days:'{n} days',day1:'1 day',todayV:'Today',passed:'Passed',until:'until {d}',last:'Last visit was {d}. Set the next date.',
+ noVisit:'No visit set.',setDate:'Set date',change:'Change',
+ addFor:'Add medicine for {who}',editMed:'Edit medicine',fName:'Medicine name',fDesc:'What it is for (optional)',fDose:'Dosage',dosePh:'e.g. 1 tablet',
+ fWhen:'When to take',fFood:'Food',after:'After food',before:'Before food',any:'Any time',del:'Delete',delSure:'Tap again to delete',cancel:'Cancel',save:'Save',
+ nextVisit:'Next doctor visit',date:'Date',docNote:'Doctor / note (optional)',
+ boxBox:'{slot} box',of:'{i} of {n}',boxDone:'Pill box done 👍',boxDoneP:'All medicines are in the box.',close:'Close',repeat:'🔊 Repeat',next:'Next ▶',
+ boxTimeTitle:'Pill box reminder time',every:'Every night at',slotTitle:"{who}'s medicine times",
+ alarmT:'{who}, time for medicine',ok:'OK, taken',later:'Remind in 10 min',boxAlarm:'Time to fill the pill box',boxFor:'For Aaji and Aajoba',startBox:'Start filling the box',
+ notifOn:'Notifications are on. Keep this page open for the alarm to ring.',notifNo:'The phone did not allow notifications here. The in-app alarm still rings while this page is open.',
+ notifNA:'Notifications are not available in this preview. The in-app alarm still rings while this page is open.',
+ voiceOk:'Voice: {v}',voiceNone:'No voice found for this language on this phone, so the default voice is used.',voiceAlt:'No Marathi voice on this phone yet, using Hindi voice. To add Marathi: Settings > Text-to-speech > Google > Install voice data > Marathi.',
+ sDose:'{who}, it is time for your {slot} medicine. {list}',sStep:'{who}. {slot} box. {name}. {dose}.',sDone:'All done. The pill box is ready.',sBox:'Time to fill the pill box for tomorrow.'},
+mr:{aaji:'आजी',aajoba:'आजोबा',langBtn:'English',m:'सकाळ',a:'दुपार',n:'रात्र',
+ today:'आजची औषधे',setTimes:'वेळा बदला',all:'सर्व औषधे',add:'+ औषध जोडा',doctor:'डॉक्टरांची भेट',box:'गोळ्यांचा डबा भरा',
+ boxDesc:'दररोज रात्री {t} वाजता आठवण. फोन आजी आणि आजोबांची प्रत्येक गोळी एक-एक करून वाचून दाखवेल.',
+ readOut:'🔊 डबा भरताना वाचून दाखवा',changeTime:'वेळ बदला',remind:'या फोनवर आठवण',
+ remindDesc:'हे पान उघडे ठेवा. वेळ झाली की फोन वाजेल आणि बोलेल. सूचना (notification) दिसण्यासाठी खालील बटण एकदा दाबा.',
+ allowNotif:'सूचनांना परवानगी द्या',test:'अलार्म तपासून पहा',
+ note:'या ॲपमध्ये फक्त कुटुंबाने भरलेली माहिती दिसते. नेहमी डॉक्टरांनी सांगितल्याप्रमाणेच औषध घ्या. सुरुवातीला नमुना औषधे भरली आहेत; ती बदला किंवा काढून टाका.',
+ take:'घेतले',taken:'✓ घेतले',due:'वेळ झाली',dueNow:'{who}: {n} औषध(धे) घ्यायची वेळ झाली',dueHint:'औषध घेतल्यावर खाली "घेतले" दाबा.',
+ nextUp:'पुढचे: {slot}, {t}',allDone:'आजची सगळी औषधे झाली 👍',allDoneP:'{who} यांना आज आणखी औषध नाही.',noMeds:'अजून औषध जोडलेले नाही. "औषध जोडा" दाबा.',
+ edit:'बदला',days:'{n} दिवस',day1:'1 दिवस',todayV:'आज',passed:'होऊन गेली',until:'बाकी, भेट: {d}',last:'मागची भेट {d} ला झाली. पुढची तारीख ठरवा.',
+ noVisit:'भेट ठरलेली नाही.',setDate:'तारीख ठरवा',change:'बदला',
+ addFor:'{who} साठी औषध जोडा',editMed:'औषध बदला',fName:'औषधाचे नाव',fDesc:'कशासाठी (ऐच्छिक)',fDose:'डोस',dosePh:'उदा. 1 गोळी',
+ fWhen:'कधी घ्यायचे',fFood:'जेवण',after:'जेवणानंतर',before:'जेवणाआधी',any:'केव्हाही',del:'काढून टाका',delSure:'खात्री? पुन्हा दाबा',cancel:'रद्द करा',save:'जतन करा',
+ nextVisit:'पुढची डॉक्टर भेट',date:'तारीख',docNote:'डॉक्टर / टीप (ऐच्छिक)',
+ boxBox:'{slot}चा कप्पा',of:'{n} पैकी {i}',boxDone:'डबा भरून झाला 👍',boxDoneP:'सगळी औषधे डब्यात आहेत.',close:'बंद करा',repeat:'🔊 पुन्हा ऐका',next:'पुढे ▶',
+ boxTimeTitle:'डबा भरण्याची आठवण',every:'दररोज रात्री',slotTitle:'{who} यांच्या औषधाच्या वेळा',
+ alarmT:'{who}, औषधाची वेळ झाली',ok:'हो, घेतले',later:'10 मिनिटांनी पुन्हा सांगा',boxAlarm:'गोळ्यांचा डबा भरायची वेळ',boxFor:'आजी आणि आजोबांसाठी',startBox:'डबा भरायला सुरुवात करा',
+ notifOn:'सूचना चालू झाल्या. अलार्मसाठी हे पान उघडे ठेवा.',notifNo:'फोनने सूचनांना परवानगी दिली नाही. पान उघडे असताना अलार्म वाजेल.',
+ notifNA:'या नमुन्यात सूचना चालत नाहीत. पान उघडे असताना अलार्म वाजेल.',
+ voiceOk:'आवाज: {v}',voiceNone:'या फोनवर मराठी आवाज नाही, म्हणून साधा आवाज वापरला जाईल.',voiceAlt:'या फोनवर अजून मराठी आवाज नाही, हिंदी आवाज वापरत आहे. मराठी जोडण्यासाठी: Settings > Text-to-speech > Google > Install voice data > Marathi.',
+ sDose:'{who}, {slot}च्या औषधाची वेळ झाली. {list}',sStep:'{who}. {slot}चा कप्पा. {name}. {dose}.',sDone:'सगळे झाले. डबा तयार आहे.',sBox:'उद्यासाठी गोळ्यांचा डबा भरायची वेळ झाली.'}
+};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dayKey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const hm=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const fmt12=t=>{let[h,m]=t.split(':').map(Number);const ap=h<12?'AM':'PM';h=h%12||12;return `${h}:${pad(m)} ${ap}`};
+const uid=()=>Math.random().toString(36).slice(2,9);
+
+function sample(){
+  const inDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return dayKey(d)};
+  return {lang:'mr',boxTime:'21:30',taken:{},fired:{},person:'aaji',people:{
+    aaji:{slots:{...DEF_SLOTS},doc:{date:inDays(12),note:'Dr. Kulkarni'},meds:[
+      {id:uid(),name:'BP tablet',desc:'BP साठी',dose:'1 गोळी',slots:['m'],food:'after'},
+      {id:uid(),name:'Calcium',desc:'हाडांसाठी',dose:'1 गोळी',slots:['a'],food:'after'},
+      {id:uid(),name:'Sugar tablet',desc:'शुगरसाठी',dose:'अर्धी गोळी',slots:['m','n'],food:'before'}]},
+    aajoba:{slots:{...DEF_SLOTS},doc:{date:inDays(5),note:'Dr. Joshi'},meds:[
+      {id:uid(),name:'Heart tablet',desc:'हृदयासाठी',dose:'1 गोळी',slots:['m'],food:'after'},
+      {id:uid(),name:'Cholesterol tablet',desc:'कोलेस्टेरॉलसाठी',dose:'1 गोळी',slots:['n'],food:'after'},
+      {id:uid(),name:'Vitamin D',desc:'',dose:'1 कॅप्सूल',slots:['a'],food:'any'}]}}};
+}
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.people)S=sample();
+// migrate v1 data (meds had fixed times)
+const OLD={'08:00':'m','13:00':'a','20:00':'n'};
+for(const pk of ['aaji','aajoba']){const p=S.people[pk];p.slots=p.slots||{...DEF_SLOTS};
+  for(const m of p.meds)if(!m.slots){m.slots=[...new Set((m.times||[]).map(t=>OLD[t]||'m'))];delete m.times}}
+S.lang=S.lang||'mr';S.fired=S.fired||{};S.taken=S.taken||{};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const T=(k,v={})=>(L[S.lang][k]??L.en[k]??k).replace(/\{(\w+)\}/g,(_,x)=>v[x]??'');
+const who=pk=>T(pk);
+
+/* speech */
+function pickVoice(){
+  let v=[];try{v=speechSynthesis.getVoices()}catch(e){}
+  if(S.lang==='mr'){const mr=v.find(x=>/^mr/i.test(x.lang));if(mr)return{v:mr,lang:'mr-IN',st:'ok'};
+    const hi=v.find(x=>/^hi/i.test(x.lang));if(hi)return{v:hi,lang:'hi-IN',st:'alt'};return{v:null,lang:'mr-IN',st:'none'}}
+  const en=v.find(x=>/en-IN/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang));return{v:en||null,lang:'en-IN',st:en?'ok':'none'};
+}
+function speak(text){
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text),p=pickVoice();u.lang=p.lang;if(p.v)u.voice=p.v;u.rate=.85;speechSynthesis.speak(u)}catch(e){}
+}
+function voiceNote(){const p=pickVoice();$('voiceTxt').textContent=p.st==='ok'?T('voiceOk',{v:p.v.name}):p.st==='alt'?T('voiceAlt'):T('voiceNone')}
+let actx;
+function chime(){
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    [0,.35,.7].forEach((t,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=[784,988,1175][i];
+      g.gain.setValueAtTime(.0001,actx.currentTime+t);g.gain.exponentialRampToValueAtTime(.4,actx.currentTime+t+.02);
+      g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+t+.6);o.connect(g).connect(actx.destination);o.start(actx.currentTime+t);o.stop(actx.currentTime+t+.65)});
+  }catch(e){}
+}
+
+/* doses */
+const P=()=>S.people[S.person];
+const foodTxt=f=>f==='any'?'':T(f);
+function dosesFor(pk){
+  const p=S.people[pk];
+  return SLOT_IDS.map(sid=>({sid,t:p.slots[sid],meds:p.meds.filter(m=>m.slots.includes(sid))})).filter(s=>s.meds.length).sort((a,b)=>a.t<b.t?-1:1);
+}
+const tkey=(pk,mid,sid)=>`${pk}|${mid}|${sid}`;
+const isTaken=(pk,mid,sid)=>!!(S.taken[dayKey(new Date())]||{})[tkey(pk,mid,sid)];
+
+function render(){
+  const now=new Date(),nowHM=hm(now),loc=S.lang==='mr'?'mr-IN':'en-IN';
+  document.documentElement.lang=S.lang;document.body.className=S.person;
+  for(const el of document.querySelectorAll('[data-t]'))el.textContent=T(el.dataset.t);
+  $('lang').textContent=T('langBtn');$('t-aaji').textContent=who('aaji');$('t-aajoba').textContent=who('aajoba');
+  $('f-dose').placeholder=T('dosePh');
+  for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.p===S.person);
+  $('clock').textContent=fmt12(nowHM);
+  const ds=dosesFor(S.person);
+
+  const pending=ds.flatMap(s=>s.meds.filter(m=>!isTaken(S.person,m.id,s.sid)).map(m=>({...m,t:s.t})));
+  const missed=pending.filter(m=>m.t<=nowHM);
+  const up=ds.find(s=>s.t>nowHM);
+  $('next').innerHTML=missed.length?`<div class="big">${esc(T('dueNow',{who:who(S.person),n:missed.length}))}</div><p>${missed.map(m=>esc(m.name)).join(', ')}. ${esc(T('dueHint'))}</p>`
+    :up?`<div class="big">${esc(T('nextUp',{slot:T(up.sid),t:fmt12(up.t)}))}</div><p>${up.meds.map(m=>`${esc(m.name)} (${esc(m.dose)})`).join(', ')}</p>`
+    :`<div class="big">${esc(T('allDone'))}</div><p>${esc(T('allDoneP',{who:who(S.person)}))}</p>`;
+
+  $('today').innerHTML=ds.length?ds.map(s=>`<div class="slot"><h3>${esc(T(s.sid))} <span style="font-size:17px">${fmt12(s.t)}</span></h3>${
+    s.meds.map(m=>{const tk=isTaken(S.person,m.id,s.sid),ms=!tk&&s.t<=nowHM;
+      return `<div class="dose${ms?' missed':''}"><div><b>${esc(m.name)}</b><small>${esc(m.dose)}${foodTxt(m.food)?', '+esc(foodTxt(m.food)):''}</small> ${ms?`<span class="tag">${esc(T('due'))}</span>`:''}</div>
+      <button class="take${tk?' done':''}" data-take="${esc(m.id)}|${s.sid}">${esc(T(tk?'taken':'take'))}</button></div>`}).join('')}</div>`).join('')
+    :`<p>${esc(T('noMeds'))}</p>`;
+
+  $('meds').innerHTML=P().meds.map(m=>`<div class="med"><div><b>${esc(m.name)}</b>${m.desc?`<p>${esc(m.desc)}</p>`:''}<p><b style="font-size:18px;color:var(--ink)">${esc(m.dose)}</b> · ${m.slots.map(s=>esc(T(s))).join(', ')}${foodTxt(m.food)?' · '+esc(foodTxt(m.food)):''}</p></div>
+    <button class="ghost" data-edit="${esc(m.id)}">${esc(T('edit'))}</button></div>`).join('')||`<p>${esc(T('noMeds'))}</p>`;
+
+  const d=P().doc;
+  if(d&&d.date){
+    const [y,mo,da]=d.date.split('-').map(Number),target=new Date(y,mo-1,da),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    const n=Math.round((target-today)/864e5),when=target.toLocaleDateString(loc,{weekday:'long',day:'numeric',month:'long'});
+    $('doc').innerHTML=`<div class="row" style="justify-content:space-between"><div><div class="count">${esc(n>1?T('days',{n}):n===1?T('day1'):n===0?T('todayV'):T('passed'))}</div>
+      <p style="margin:4px 0 0">${esc(n>=0?T('until',{d:when}):T('last',{d:when}))}</p><p style="margin:0;color:var(--soft)">${esc(d.note)}</p></div>
+      <button class="ghost" id="docEdit">${esc(T('change'))}</button></div>`;
+  }else $('doc').innerHTML=`<div class="row"><p style="margin:0">${esc(T('noVisit'))}</p><button class="primary" id="docEdit">${esc(T('setDate'))}</button></div>`;
+  $('boxDesc').textContent=T('boxDesc',{t:fmt12(S.boxTime)});
+  voiceNote();
+}
+
+/* events */
+$('lang').onclick=()=>{S.lang=S.lang==='mr'?'en':'mr';save();render()};
+document.querySelector('.tabs').onclick=e=>{const p=e.target.dataset.p;if(p){S.person=p;save();render();window.scrollTo(0,0)}};
+document.addEventListener('click',e=>{
+  const tk=e.target.closest('[data-take]');
+  if(tk){const k=dayKey(new Date()),id=`${S.person}|${tk.dataset.take}`;S.taken[k]=S.taken[k]||{};
+    if(S.taken[k][id])delete S.taken[k][id];else S.taken[k][id]=Date.now();save();render()}
+  const ed=e.target.closest('[data-edit]');if(ed)openMed(ed.dataset.edit);
+  if(e.target.id==='docEdit'){const d=P().doc||{};$('d-date').value=d.date||'';$('d-note').value=d.note||'';$('docDlg').showModal()}
+});
+
+let editing=null;
+function openMed(id){
+  editing=id;const m=P().meds.find(x=>x.id===id)||{name:'',desc:'',dose:'',slots:['m'],food:'after'};
+  $('medDlgTitle').textContent=id?T('editMed'):T('addFor',{who:who(S.person)});
+  $('f-name').value=m.name;$('f-desc').value=m.desc;$('f-dose').value=m.dose;$('f-food').value=m.food;
+  $('f-times').innerHTML=SLOT_IDS.map(s=>`<label><input type="checkbox" value="${s}" ${m.slots.includes(s)?'checked':''}> ${esc(T(s))} (${fmt12(P().slots[s])})</label>`).join('');
+  $('f-del').style.visibility=id?'visible':'hidden';$('f-del').textContent=T('del');delete $('f-del').dataset.sure;
+  $('medDlg').showModal();
+}
+$('add').onclick=()=>openMed(null);
+$('f-cancel').onclick=()=>$('medDlg').close();
+$('f-del').onclick=()=>{
+  if($('f-del').dataset.sure){P().meds=P().meds.filter(m=>m.id!==editing);save();render();$('medDlg').close()}
+  else{$('f-del').dataset.sure=1;$('f-del').textContent=T('delSure');setTimeout(()=>{delete $('f-del').dataset.sure;$('f-del').textContent=T('del')},3000)}
+};
+$('medForm').onsubmit=e=>{
+  e.preventDefault();
+  const slots=[...$('f-times').querySelectorAll('input:checked')].map(i=>i.value);
+  if(!slots.length){$('f-times').style.outline='3px solid var(--miss)';return}
+  $('f-times').style.outline='';
+  const m={id:editing||uid(),name:$('f-name').value.trim(),desc:$('f-desc').value.trim(),dose:$('f-dose').value.trim(),slots,food:$('f-food').value};
+  const M=P().meds,i=M.findIndex(x=>x.id===editing);if(i>=0)M[i]=m;else M.push(m);
+  save();render();$('medDlg').close();
+};
+$('d-cancel').onclick=()=>$('docDlg').close();
+$('docForm').onsubmit=e=>{e.preventDefault();P().doc={date:$('d-date').value,note:$('d-note').value.trim()};save();render();$('docDlg').close()};
+$('boxEdit').onclick=()=>{$('b-time').value=S.boxTime;$('timeDlg').showModal()};
+$('b-cancel').onclick=()=>$('timeDlg').close();
+$('timeForm').onsubmit=e=>{e.preventDefault();S.boxTime=$('b-time').value;save();render();$('timeDlg').close()};
+$('timesEdit').onclick=()=>{
+  $('slotTitle').textContent=T('slotTitle',{who:who(S.person)});
+  $('slotInputs').innerHTML=SLOT_IDS.map(s=>`<label for="s-${s}">${esc(T(s))}</label><input type="time" id="s-${s}" value="${P().slots[s]}" required>`).join('');
+  $('slotDlg').showModal();
+};
+$('s-cancel').onclick=()=>$('slotDlg').close();
+$('slotForm').onsubmit=e=>{e.preventDefault();for(const s of SLOT_IDS)P().slots[s]=$('s-'+s).value;save();render();$('slotDlg').close()};
+
+/* pill box read-out */
+let steps=[],si=0;
+function buildSteps(){
+  steps=[];
+  for(const pk of ['aaji','aajoba'])for(const s of dosesFor(pk))for(const m of s.meds)steps.push({pk,sid:s.sid,m});
+}
+const stepSay=s=>T('sStep',{who:who(s.pk),slot:T(s.sid),name:s.m.name,dose:s.m.dose});
+function showStep(){
+  if(si>=steps.length){$('boxWho').textContent=T('boxDone');$('boxWho').style.color='';$('boxSlot').textContent='';$('boxStep').textContent=T('boxDoneP');$('boxProg').textContent='';$('boxNext').style.display='none';speak(T('sDone'));return}
+  const s=steps[si];$('boxNext').style.display='';
+  $('boxWho').textContent=who(s.pk);$('boxWho').style.color=`var(--${s.pk})`;
+  $('boxSlot').textContent=T('boxBox',{slot:T(s.sid)});$('boxStep').textContent=`${s.m.name}: ${s.m.dose}`;
+  $('boxProg').textContent=T('of',{i:si+1,n:steps.length});speak(stepSay(s));
+}
+function startBox(){buildSteps();si=0;$('boxDlg').showModal();showStep()}
+$('boxStart').onclick=startBox;
+$('boxNext').onclick=()=>{si++;showStep()};
+$('boxAgain').onclick=()=>speak(si<steps.length?stepSay(steps[si]):T('sDone'));
+$('boxClose').onclick=()=>{try{speechSynthesis.cancel()}catch(e){};$('boxDlg').close()};
+
+/* alarms */
+let alarmCtx=null;
+function ring(title,list,speech,ctx){
+  alarmCtx=ctx;$('alarmTitle').textContent=title;
+  $('alarmList').innerHTML=list.map(x=>`<li>${esc(x)}</li>`).join('');
+  $('alarmOk').textContent=T(ctx.type==='box'?'startBox':'ok');
+  $('alarm').classList.add('on');chime();try{navigator.vibrate&&navigator.vibrate([400,200,400,200,400])}catch(e){}setTimeout(()=>speak(speech),1200);
+  try{if('Notification' in window&&Notification.permission==='granted'){const o={body:list.join(', '),icon:'icon-192.png',vibrate:[400,200,400,200,400],tag:'medigp',renotify:true,requireInteraction:true};
+    if(swReg)swReg.showNotification(title,o);else new Notification(title,o)}}catch(e){}
+}
+$('alarmOk').onclick=()=>{
+  $('alarm').classList.remove('on');
+  if(alarmCtx.type==='dose'){const k=dayKey(new Date());S.taken[k]=S.taken[k]||{};for(const m of alarmCtx.meds)S.taken[k][tkey(alarmCtx.pk,m.id,alarmCtx.sid)]=Date.now();S.person=alarmCtx.pk;save();render()}
+  else if(alarmCtx.type==='box')startBox();
+};
+$('alarmLater').onclick=()=>{$('alarm').classList.remove('on');const c=alarmCtx;setTimeout(()=>fire(c),10*60*1000)};
+function doseAlarm(pk,sid,meds,type){
+  ring(T('alarmT',{who:who(pk)}),meds.map(m=>`${m.name}: ${m.dose}`),T('sDose',{who:who(pk),slot:T(sid),list:meds.map(m=>m.name+', '+m.dose).join('. ')}),{type,pk,sid,meds});
+}
+function fire(c){
+  if(c.type==='dose'){const meds=c.meds.filter(m=>!isTaken(c.pk,m.id,c.sid));if(meds.length)doseAlarm(c.pk,c.sid,meds,'dose')}
+  else if(c.type==='box')ring(T('boxAlarm'),[T('boxFor')],T('sBox'),c);
+}
+function tick(){
+  const now=new Date(),t=hm(now),k=dayKey(now);S.fired[k]=S.fired[k]||{};
+  for(const pk of ['aaji','aajoba'])for(const s of dosesFor(pk))if(s.t===t&&!S.fired[k][pk+s.sid]){S.fired[k][pk+s.sid]=1;save();fire({type:'dose',pk,sid:s.sid,meds:s.meds})}
+  if(S.boxTime===t&&!S.fired[k].box){S.fired[k].box=1;save();fire({type:'box'})}
+  for(const o of [S.taken,S.fired])for(const d of Object.keys(o))if((now-new Date(d))>8*864e5)delete o[d];
+  render();
+}
+$('notif').onclick=async()=>{
+  try{const r=await Notification.requestPermission();$('notifTxt').textContent=T(r==='granted'?'notifOn':'notifNo')}
+  catch(e){$('notifTxt').textContent=T('notifNA')}
+};
+$('test').onclick=()=>{const s=dosesFor(S.person)[0];if(s)doseAlarm(S.person,s.sid,s.meds,'test')};
+let swReg=null;
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').then(r=>{swReg=r}).catch(()=>{})}catch(e){}
+try{speechSynthesis.onvoiceschanged=voiceNote}catch(e){}
+render();setInterval(tick,20000);tick();
+}
+</script>
+</body>
+</html>
