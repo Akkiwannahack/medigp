@@ -32,8 +32,6 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - uses: android-actions/setup-android@v3
-
       - name: Install and build the web app
         run: |
           npm ci
@@ -57,6 +55,8 @@ jobs:
 
       - name: Build the APK
         run: |
+          # The runner already has the Android SDK; accept licences so Gradle can fetch what it needs.
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           # Same signing key every time, so updates install without uninstalling.
           mkdir -p ~/.android
           cp android-signing/debug.keystore ~/.android/debug.keystore
