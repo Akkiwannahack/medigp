@@ -1,0 +1,9 @@
+{
+  "appId": "com.akkiwannahack.medigp",
+  "appName": "MediGP",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "LocalNotifications": { "iconColor": "#c2410c" }
+  }
+}

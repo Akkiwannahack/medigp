@@ -1,0 +1,80 @@
+name: Build Android app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - 'android-signing/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install and build the web app
+        run: |
+          npm ci
+          npm run build
+
+      - name: Create the Android project
+        run: |
+          npx cap add android
+          # Exact alarms so medicine reminders ring on time (Android 13+ grants this to alarm/reminder apps).
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          # Version number goes up with every build so the new APK installs over the old one.
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          # App icon
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for d in android/app/src/main/res/mipmap-*; do
+            cp icon-192.png "$d/ic_launcher.png"
+            cp icon-192.png "$d/ic_launcher_round.png"
+            rm -f "$d/ic_launcher_foreground.png"
+          done
+          npx cap sync android
+
+      - name: Build the APK
+        run: |
+          # Same signing key every time, so updates install without uninstalling.
+          mkdir -p ~/.android
+          cp android-signing/debug.keystore ~/.android/debug.keystore
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../MediGP.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MediGP-apk
+          path: MediGP.apk
+
+      - name: Publish as a download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: MediGP 1.0.${{ github.run_number }}
+          body: Download MediGP.apk on the Android phone and open it to install or update.
+          files: MediGP.apk
+          make_latest: true
