@@ -1,7 +1,8 @@
 # MediGP
 
-Medicine reminders for Aaji and Aajoba, who share one phone. One app that runs as a website
-and as an Android app, with the same medicines synced between them.
+Medicine reminders
+
+One app that runs as a website and as an Android app, with the same medicines synced between them.
 
 - Separate tab for each person with their current medicines, dosage and timing
 - "Taken" check-off and a "due" marker for missed doses
